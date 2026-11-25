@@ -2,6 +2,7 @@ import { apiRequest } from "./api";
 
 const TASKS_BASE = "/api/tasks";
 
+// Create a task
 export function createTask(taskData) {
     return apiRequest(TASKS_BASE, {
         method: "POST",
@@ -12,6 +13,7 @@ export function createTask(taskData) {
     });
 }
 
+// Update task details or status
 export function updateTask(taskId, taskData) {
     return apiRequest(
         `${TASKS_BASE}/${encodeURIComponent(taskId)}`,
@@ -25,6 +27,7 @@ export function updateTask(taskId, taskData) {
     );
 }
 
+// Delete a task
 export function deleteTask(taskId) {
     return apiRequest(
         `${TASKS_BASE}/${encodeURIComponent(taskId)}`,
@@ -34,6 +37,7 @@ export function deleteTask(taskId) {
     );
 }
 
+// Generate project risk assessment
 export function generateProjectRisk(projectId) {
     return apiRequest(
         `${TASKS_BASE}/project/${encodeURIComponent(projectId)}/calculate-risk`,
@@ -43,20 +47,31 @@ export function generateProjectRisk(projectId) {
     );
 }
 
+// Allowed task statuses
 export function getAllowedStatuses(role) {
     const normalizedRole = String(role || "").toLowerCase();
 
     if (normalizedRole === "manager") {
-        return ["TO_DO", "IN_PROGRESS", "IN_REVIEW", "CLOSED"];
+        return [
+            "TO_DO",
+            "IN_PROGRESS",
+            "IN_REVIEW",
+            "CLOSED"
+        ];
     }
 
     if (normalizedRole === "employee") {
-        return ["TO_DO", "IN_PROGRESS", "IN_REVIEW"];
+        return [
+            "TO_DO",
+            "IN_PROGRESS",
+            "IN_REVIEW"
+        ];
     }
 
     return [];
 }
 
+// Permission checks
 export function canEditTasks(role) {
     return ["manager", "employee"].includes(
         String(role || "").toLowerCase()

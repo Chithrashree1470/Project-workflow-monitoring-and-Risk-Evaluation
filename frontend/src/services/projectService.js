@@ -14,15 +14,25 @@ export function getClient(clientId) {
     );
 }
 
-export function getCapableEmployees(projectType) {
+export function getCapableEmployees(projectType, skills = []) {
+    const params = new URLSearchParams();
+
+    if (projectType) {
+        params.set("project_type", projectType);
+    }
+
+    if (skills.length) {
+        params.set("skills", skills.join(","));
+    }
+
     return apiRequest(
-        `/api/employees/capable?project_type=${encodeURIComponent(projectType)}`
+        `/api/employees/capable?${params.toString()}`
     );
 }
 
 export async function createProject(formData) {
-    // The existing Flask /predict route returns HTML.
-    // Keep native form submission to preserve its current behavior.
+    // Preserve the existing Flask /predict form submission.
+
     const form = document.createElement("form");
 
     form.method = "POST";
@@ -38,9 +48,11 @@ export async function createProject(formData) {
         }
 
         const input = document.createElement("input");
+
         input.type = "hidden";
         input.name = name;
         input.value = value;
+
         form.appendChild(input);
     }
 

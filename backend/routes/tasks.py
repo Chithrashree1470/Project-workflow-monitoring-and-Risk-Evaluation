@@ -348,6 +348,11 @@ def active_project_role(project_id):
     return str(role).strip().lower()
 
 
+def active_project_access(project_id):
+    access = session.get(f"project_access_{project_id}") or {}
+    return access if isinstance(access, dict) else {}
+
+
 
 
 
@@ -799,19 +804,28 @@ def create_task():
         role = active_project_role(project_id)
 
         if role not in {"manager", "employee"}:
-
             return jsonify({
-
                 "error": "Edit mode is available only to manager or employee views.",
-
                 "active_role": role or None
-
             }), 403
 
+        # The project-details API stores the verified role and subject ID
+        # in the Flask session before task operations are allowed.
+        access = active_project_access(project_id)
+        subject_id = str(access.get("subject_id") or "").strip()
 
+        if role == "employee":
+            if not subject_id:
+                return jsonify({"error": "Employee ID is missing from the project session."}), 403
+            requested_assignee = str(data.get("assigned_to") or subject_id).strip()
+            if requested_assignee != subject_id:
+                return jsonify({"error": "Employees can create tasks only for themselves."}), 403
+            data["assigned_to"] = subject_id
+            data["created_by"] = subject_id
+        else:
+            data.setdefault("created_by", "MANAGER")
 
         # ====================================================
-
         # CLEAN TASK DATA
 
         # ====================================================
@@ -1463,18 +1477,18 @@ def update_task(task_id):
 
 
         role = active_project_role(project_id)
-
         if role not in {"manager", "employee"}:
-
             return jsonify({
-
                 "error": "Edit mode is available only to manager or employee views.",
-
                 "active_role": role or None
-
             }), 403
 
-
+        access = active_project_access(project_id)
+        if role == "employee":
+            subject_id = str(access.get("subject_id") or "").strip()
+            assigned_to = str(existing_task.get("assigned_to") or "").strip()
+            if not subject_id or assigned_to != subject_id:
+                return jsonify({"error": "You can update only tasks assigned to your employee ID."}), 403
 
         # ====================================================
 
@@ -1495,21 +1509,17 @@ def update_task(task_id):
 
 
         if not update_data:
+            return jsonify({"error": "No valid task fields provided."}), 400
 
-
-
-            return jsonify({
-
-                "error":
-
-                    "No valid task fields provided."
-
-            }), 400
-
-
+        if role == "employee":
+            if set(update_data.keys()) != {"status"}:
+                return jsonify({"error": "Employees may update task progress only."}), 403
+            if str(update_data.get("status") or "").upper() == "CLOSED":
+                return jsonify({"error": "Only the manager can close a task."}), 403
+            if update_data.get("status") not in {"TO_DO", "IN_PROGRESS", "IN_REVIEW"}:
+                return jsonify({"error": "Invalid employee task status."}), 400
 
         # ====================================================
-
         # STATUS INFORMATION
 
         # ====================================================
@@ -1950,18 +1960,8 @@ def delete_task(task_id):
 
 
         role = active_project_role(project_id)
-
-        if role not in {"manager", "employee"}:
-
-            return jsonify({
-
-                "error": "Edit mode is available only to manager or employee views.",
-
-                "active_role": role or None
-
-            }), 403
-
-
+        if role != "manager":
+            return jsonify({"error": "Only managers can delete tasks."}), 403
 
         # ====================================================
 

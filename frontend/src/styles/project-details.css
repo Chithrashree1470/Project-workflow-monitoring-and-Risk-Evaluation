@@ -298,3 +298,38 @@ button:disabled {
         flex-direction: column;
     }
 }
+.refresh-button,
+.add-member-form button,
+.primary-button {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 7px;
+    background: #0284c7;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    opacity: 1;
+    transition: background 0.2s ease;
+}
+
+.refresh-button:hover,
+.add-member-form button:hover,
+.primary-button:hover {
+    background: #0369a1;
+}
+
+.add-member-form button:disabled {
+    opacity: 1;
+    background: #0284c7;
+    cursor: not-allowed;
+}
+.risk-filter {
+    color: #000000 !important;
+    background-color: #ffffff;
+}
+
+.risk-filter option {
+    color: #000000 !important;
+    background-color: #ffffff;
+}

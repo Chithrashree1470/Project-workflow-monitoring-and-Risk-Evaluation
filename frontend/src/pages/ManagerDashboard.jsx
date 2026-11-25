@@ -2,9 +2,6 @@ import { useMemo, useState } from "react";
 
 import ProjectTable from "../components/project/ProjectTable";
 import ProjectFormModal from "../components/project/ProjectFormModal";
-import ProjectRiskPanel from "../components/common/ProjectRiskPanel";
-
-import { generateProjectRisk } from "../services/taskService";
 
 const RISK_LEVELS = [
     {
@@ -49,13 +46,10 @@ export default function ManagerDashboard({
     projects = [],
     loading = false,
     error = "",
-    onRefresh
+    onRefresh,
+    onOpenProject
 }) {
     const [showProjectModal, setShowProjectModal] = useState(false);
-    const [selectedProject, setSelectedProject] = useState(null);
-    const [riskLoading, setRiskLoading] = useState(false);
-    const [actionError, setActionError] = useState("");
-    const [actionMessage, setActionMessage] = useState("");
 
     const safeProjects = Array.isArray(projects) ? projects : [];
 
@@ -98,42 +92,8 @@ export default function ManagerDashboard({
         0
     );
 
-    async function handleGenerateRisk() {
-        if (!selectedProject?.id) return;
-
-        setRiskLoading(true);
-        setActionError("");
-        setActionMessage("");
-
-        try {
-            const result = await generateProjectRisk(
-                selectedProject.id
-            );
-
-            if (result.success === false) {
-                throw new Error(
-                    result.error || "Risk calculation failed."
-                );
-            }
-
-            setActionMessage(
-                result.message || "Risk assessment completed."
-            );
-
-            // Reload project information from the parent.
-            await onRefresh?.();
-
-        } catch (err) {
-            setActionError(err.message);
-        } finally {
-            setRiskLoading(false);
-        }
-    }
-
     function handleProjectSelection(project) {
-        setSelectedProject(project);
-        setActionError("");
-        setActionMessage("");
+        if (onOpenProject) onOpenProject(project);
     }
 
     function handleModalClose() {
@@ -158,6 +118,15 @@ export default function ManagerDashboard({
                     </p>
                 </div>
 
+                <div className="manager-dashboard__header-actions">
+                <button
+                    type="button"
+                    className="manager-dashboard__refresh"
+                    onClick={() => onRefresh?.()}
+                    disabled={loading}
+                >
+                    {loading ? "Refreshing..." : "Refresh"}
+                </button>
                 <button
                     type="button"
                     className="manager-dashboard__create"
@@ -165,6 +134,7 @@ export default function ManagerDashboard({
                 >
                     + Create New Project
                 </button>
+                </div>
             </header>
 
             {/* Loading and errors */}
@@ -177,18 +147,6 @@ export default function ManagerDashboard({
             {error && (
                 <div className="manager-dashboard__error">
                     {error}
-                </div>
-            )}
-
-            {actionError && (
-                <div className="manager-dashboard__error">
-                    {actionError}
-                </div>
-            )}
-
-            {actionMessage && (
-                <div className="manager-dashboard__success">
-                    {actionMessage}
                 </div>
             )}
 
@@ -246,44 +204,24 @@ export default function ManagerDashboard({
 
             {/* Main dashboard content */}
             <main className="manager-dashboard__content">
-
                 <section className="manager-dashboard__projects">
                     <ProjectTable
                         projects={safeProjects}
-                        selectedProjectId={selectedProject?.id}
                         onSelectProject={handleProjectSelection}
                     />
-
                     {!loading && safeProjects.length === 0 && (
                         <p className="manager-dashboard__empty">
-                            No projects available. Create a project
-                            to get started.
+                            No projects available. Create a project to get started.
                         </p>
                     )}
                 </section>
-
-                <section className="manager-dashboard__risk">
-                    <ProjectRiskPanel
-                        project={selectedProject}
-                        role="manager"
-                        loading={riskLoading}
-                        onGenerateRisk={handleGenerateRisk}
-                    />
-
-                    {!selectedProject && (
-                        <p className="manager-dashboard__hint">
-                            Select a project from the table to view
-                            its current risk assessment.
-                        </p>
-                    )}
-                </section>
-
             </main>
 
             {/* Project creation modal */}
             <ProjectFormModal
                 isOpen={showProjectModal}
                 onClose={handleModalClose}
+                onCreated={onRefresh}
             />
 
             <style>{`
@@ -321,6 +259,17 @@ export default function ManagerDashboard({
                     font-size: 14px;
                 }
 
+                .manager-dashboard__header-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+                .manager-dashboard__refresh {
+                    padding: 13px 19px;
+                    background: #e2e8f0;
+                    color: #0f172a;
+                    border: 1px solid #cbd5e1;
+                    border-radius: 10px;
+                    font-weight: 600;
+                    cursor: pointer;
+                }
+                .manager-dashboard__refresh:disabled { opacity: .6; cursor: wait; }
                 .manager-dashboard__create {
                     padding: 13px 19px;
                     background: #2563eb;
@@ -403,18 +352,13 @@ export default function ManagerDashboard({
 
                 .manager-dashboard__content {
                     display: grid;
-                    grid-template-columns: minmax(0, 1fr) 310px;
+                    grid-template-columns: minmax(0, 1fr);
                     gap: 22px;
                     align-items: start;
                 }
 
                 .manager-dashboard__projects {
                     min-width: 0;
-                }
-
-                .manager-dashboard__risk {
-                    position: sticky;
-                    top: 24px;
                 }
 
                 .manager-dashboard__hint,
@@ -450,7 +394,7 @@ export default function ManagerDashboard({
 
                 @media (max-width: 1100px) {
                     .manager-dashboard__content {
-                        grid-template-columns: minmax(0, 1fr) 280px;
+                        grid-template-columns: minmax(0, 1fr);
                     }
                 }
 
@@ -459,9 +403,6 @@ export default function ManagerDashboard({
                         grid-template-columns: 1fr;
                     }
 
-                    .manager-dashboard__risk {
-                        position: static;
-                    }
                 }
 
                 @media (max-width: 650px) {
@@ -479,9 +420,11 @@ export default function ManagerDashboard({
                         grid-template-columns: repeat(2, minmax(0, 1fr));
                     }
 
-                    .manager-dashboard__create {
+                    .manager-dashboard__create,
+                    .manager-dashboard__back {
                         width: 100%;
                     }
+                    .manager-dashboard__header-actions { width:100%; flex-direction:column; align-items:stretch; }
                 }
             `}</style>
         </div>

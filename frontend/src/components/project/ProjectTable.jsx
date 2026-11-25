@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { getProjectDetailsUrl } from "../../services/projectService";
 
 const RISK_STYLES = {
     Low: { background: "#dcfce7", color: "#166534" },
@@ -74,6 +73,7 @@ export default function ProjectTable({
                     />
 
                     <select
+                        className="risk-filter"
                         value={riskFilter}
                         onChange={(event) =>
                             setRiskFilter(event.target.value)
@@ -138,8 +138,8 @@ export default function ProjectTable({
 
                                     <td>
                                         {display(
-                                            project.project_budget_usd ??
-                                            project.project_budget
+                                            project.project_budget ??
+                                            project.project_budget_usd
                                         )}
                                     </td>
 
@@ -175,12 +175,13 @@ export default function ProjectTable({
                                     </td>
 
                                     <td>
-                                        <a
-                                            href={getProjectDetailsUrl(project.id)}
+                                        <button
+                                            type="button"
                                             className="project-table__link"
+                                            onClick={() => onSelectProject?.(project)}
                                         >
-                                            View
-                                        </a>
+                                            View Details
+                                        </button>
                                     </td>
                                 </tr>
                             );
@@ -286,9 +287,13 @@ export default function ProjectTable({
                 }
 
                 .project-table__link {
+                    border: 0;
+                    padding: 0;
+                    background: transparent;
                     color: #2563eb;
+                    font: inherit;
                     font-weight: 600;
-                    text-decoration: none;
+                    cursor: pointer;
                 }
 
                 .project-table__empty {

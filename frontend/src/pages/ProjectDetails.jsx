@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { getProjectDetails } from "../services/projectDetailsService";
 import { apiRequest } from "../services/api";
+import { createTask } from "../services/taskService";
 import ProjectRiskPanel from "../components/common/ProjectRiskPanel";
 
 import ProjectOverview from "../components/project/ProjectOverview";
@@ -97,6 +98,32 @@ export default function ProjectDetails({ projectId: suppliedProjectId, role: sel
         return result;
     }
 
+    async function handleAddClient(clientId) {
+        if (selectedRole !== "manager") throw new Error("Only managers can manage clients.");
+        const result = await apiRequest(`/api/project/${projectId}/clients`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ client_id: clientId })
+        });
+        await loadProject();
+        return result;
+    }
+
+    async function handleRemoveClient(clientId) {
+        if (selectedRole !== "manager") throw new Error("Only managers can manage clients.");
+        const result = await apiRequest(`/api/project/${projectId}/clients/${encodeURIComponent(clientId)}`, {
+            method: "DELETE"
+        });
+        await loadProject();
+        return result;
+    }
+
+    async function handleCreateTask(taskData) {
+        const result = await createTask(taskData);
+        await loadProject();
+        return result;
+    }
+
     async function handleUpdateTask(taskId, updates) {
         await apiRequest(`/api/tasks/${taskId}`, {
             method: "PUT",
@@ -172,8 +199,9 @@ export default function ProjectDetails({ projectId: suppliedProjectId, role: sel
                 <div className="project-main-column">
                     <ProjectOverview
                         project={project}
+                        details={details}
                         dynamicRisk={dynamic_risk}
-                        teamSize={details.team_members?.length || 0}
+                        teamSize={details.team_members?.length || project.team_size || 0}
                     />
 
                     <section className="project-section">
@@ -219,16 +247,21 @@ export default function ProjectDetails({ projectId: suppliedProjectId, role: sel
                     />
 
                     <TaskSection
+                        projectId={project.id}
                         tasks={details.tasks || []}
-                        predictions={task_predictions || {}}
                         role={role}
                         subjectId={subject_id}
+                        members={details.team_members || []}
+                        onCreate={handleCreateTask}
                         onUpdate={handleUpdateTask}
                         onDelete={handleDeleteTask}
                     />
 
                     <ClientsSection
                         clients={details.clients || []}
+                        role={role}
+                        onAdd={handleAddClient}
+                        onRemove={handleRemoveClient}
                     />
                 </div>
 

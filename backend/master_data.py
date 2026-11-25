@@ -319,31 +319,68 @@ def api_client_projects(client_id):
 @master_data_bp.route("/api/employees/capable", methods=["GET"])
 def api_capable_employees():
     project_type = _clean(request.args.get("project_type"))
-    if not project_type:
-        return jsonify({
-            "success": True,
-            "project_type": "",
-            "count": 0,
-            "employees": [],
-        })
+    requested_skills = {
+        item.strip().casefold()
+        for item in re.split(r"[,;|]+", request.args.get("skills", ""))
+        if item.strip()
+    }
 
     try:
-        employees = get_employees_capable_for_project_type(project_type)
-        payload = [_employee_payload(employee) for employee in employees]
+        rows = (
+            supabase.table(EMPLOYEE_MASTER_TABLE)
+            .select("*")
+            .execute()
+            .data
+            or []
+        )
+
+        requested_type_terms = _normalise_values(project_type)
+        ranked = []
+        for employee in rows:
+            employee_types = _normalise_values(employee.get("project_types"))
+            employee_skills = _normalise_values(employee.get("skills"))
+
+            type_match = bool(requested_type_terms & employee_types)
+            if not type_match and requested_type_terms:
+                # Allow a partial phrase match, e.g. "Cloud Computing" vs "Cloud".
+                type_match = any(
+                    a in b or b in a
+                    for a in requested_type_terms
+                    for b in employee_types
+                    if a and b
+                )
+
+            matched_skills = sorted(requested_skills & employee_skills)
+            score = (2 if type_match else 0) + len(matched_skills)
+            payload = _employee_payload(employee)
+            payload.update({
+                "project_type_match": type_match,
+                "matching_skills": matched_skills,
+                "match_count": score,
+                "recommended": score > 0,
+            })
+            ranked.append(payload)
+
+        ranked.sort(key=lambda item: (
+            -int(item.get("match_count", 0)),
+            -safe_experience(item.get("years_experience")),
+            str(item.get("employee_name") or "").casefold(),
+        ))
+        # Only return employees who actually match the project.
+        recommended_employees = ranked
 
         return jsonify({
-            "success": True,
-            "project_type": project_type,
-            "count": len(payload),
-            "employees": payload,
-        })
+    "success": True,
+    "project_type": project_type,
+    "required_skills": sorted(requested_skills),
+    "count": len(recommended_employees),
+    "recommended_count": len(recommended_employees),
+    "employees": recommended_employees,
+}), 200
     except Exception as error:
         print("Capable employee lookup error:", error)
         return jsonify({
             "success": False,
-            "message": (
-                "Unable to load employee recommendations. "
-                "Check the Flask terminal and employees table."
-            ),
+            "message": "Unable to load employee recommendations. Check the Flask terminal and employees table.",
             "employees": [],
         }), 500

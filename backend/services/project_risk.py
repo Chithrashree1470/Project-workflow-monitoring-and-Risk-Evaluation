@@ -1105,6 +1105,9 @@ def refresh_project_catboost_prediction(project_id):
     })
     update_payload = {
         "predicted_risk": predicted_risk,
+        "complexity_score": complexity,
+        "team_size": len(team_members),
+        "stakeholder_count": len(clients),
         "total_tasks": task_summary["total_tasks"],
         "completed_tasks": task_summary["completed_tasks"],
         "overdue_tasks": task_summary["overdue_tasks"],

@@ -4,11 +4,12 @@ import traceback
 from flask import Blueprint, render_template, session, request, jsonify
 
 from backend.supabase_client import supabase
-from backend.master_data import get_employee_by_id
+from backend.master_data import get_employee_by_id, get_client_by_id
 
 from backend.services.project_service import (
     refresh_project_task_metrics,
 )
+from backend.services.manager_auth import is_manager_authenticated
 from backend.services.project_skill import (
     update_project_skill_metrics,
 )
@@ -59,6 +60,8 @@ def _load_children(project_id, details):
             .data
             or []
         )
+        if not team:
+            team = details.get("team_members", []) or []
     except Exception as error:
         print("Project team lookup error:", error)
         team = details.get("team_members", [])
@@ -73,6 +76,8 @@ def _load_children(project_id, details):
             .data
             or []
         )
+        if not clients:
+            clients = details.get("clients", []) or []
     except Exception as error:
         print("Project client lookup error:", error)
         clients = details.get("clients", [])
@@ -374,6 +379,12 @@ def project_details(project_id):
 )
 def add_project_employee(project_id):
     try:
+        if not is_manager_authenticated():
+            return jsonify({
+                "success": False,
+                "message": "Manager login is required.",
+            }), 401
+
         # Verify that the project exists.
         project_response = (
             supabase.table("projects")
@@ -485,6 +496,12 @@ def add_project_employee(project_id):
 )
 def remove_project_employee(project_id, employee_id):
     try:
+        if not is_manager_authenticated():
+            return jsonify({
+                "success": False,
+                "message": "Manager login is required.",
+            }), 401
+
         response = (
             supabase.table("project_team_members")
             .delete()
@@ -516,6 +533,85 @@ def remove_project_employee(project_id, employee_id):
             "message": str(error),
         }), 500
     
+# =============================================================
+# ADD / REMOVE PROJECT CLIENTS
+# =============================================================
+
+@project_details_bp.route("/api/project/<project_id>/clients", methods=["POST"])
+def add_project_client(project_id):
+    try:
+        if not is_manager_authenticated():
+            return jsonify({"success": False, "message": "Manager login is required."}), 401
+
+        project = (
+            supabase.table("projects").select("id").eq("id", project_id).limit(1).execute()
+        ).data or []
+        if not project:
+            return jsonify({"success": False, "message": "Project not found."}), 404
+
+        payload = request.get_json(silent=True) or {}
+        client_id = str(payload.get("client_id") or "").strip()
+        if not client_id:
+            return jsonify({"success": False, "message": "Client ID is required."}), 400
+
+        client = get_client_by_id(client_id)
+        if not client:
+            return jsonify({"success": False, "message": "Client ID not found."}), 404
+
+        existing = (
+            supabase.table("project_clients").select("client_id")
+            .eq("project_id", project_id).eq("client_id", client_id).limit(1).execute()
+        ).data or []
+        if existing:
+            return jsonify({"success": False, "message": "Client is already associated with this project."}), 409
+
+        row = {
+            "project_id": project_id,
+            "client_id": client_id,
+            "client_name": client.get("client_name") or client.get("name") or "",
+            "organization": client.get("organization") or "",
+            "role": client.get("role") or "",
+            "email": client.get("email") or "",
+        }
+        saved = supabase.table("project_clients").insert(row).execute()
+        if not saved.data:
+            raise RuntimeError("Client association was not saved.")
+
+        client_rows = (
+            supabase.table("project_clients").select("client_id")
+            .eq("project_id", project_id).execute()
+        ).data or []
+        supabase.table("projects").update({"stakeholder_count": len(client_rows)}).eq("id", project_id).execute()
+        return jsonify({"success": True, "client": row, "message": "Client added to project."}), 201
+    except Exception as error:
+        traceback.print_exc()
+        return jsonify({"success": False, "message": str(error)}), 500
+
+
+@project_details_bp.route("/api/project/<project_id>/clients/<client_id>", methods=["DELETE"])
+def remove_project_client(project_id, client_id):
+    try:
+        if not is_manager_authenticated():
+            return jsonify({"success": False, "message": "Manager login is required."}), 401
+
+        deleted = (
+            supabase.table("project_clients").delete()
+            .eq("project_id", project_id).eq("client_id", client_id).execute()
+        )
+        if not deleted.data:
+            return jsonify({"success": False, "message": "Client association not found."}), 404
+
+        client_rows = (
+            supabase.table("project_clients").select("client_id")
+            .eq("project_id", project_id).execute()
+        ).data or []
+        supabase.table("projects").update({"stakeholder_count": len(client_rows)}).eq("id", project_id).execute()
+        return jsonify({"success": True, "message": "Client removed from project."}), 200
+    except Exception as error:
+        traceback.print_exc()
+        return jsonify({"success": False, "message": str(error)}), 500
+
+
 # =============================================================
 # GET PROJECT DETAILS - REACT API
 # =============================================================
@@ -576,6 +672,12 @@ def get_project_details_api(project_id):
             }), 400
 
         role = requested_role
+
+        if role == "manager" and not is_manager_authenticated():
+            return jsonify({
+                "success": False,
+                "error": "Please log in with the manager account first."
+            }), 401
 
         # ID-only demo access still verifies that the ID is associated
         # with this project. A supplied ID alone does not grant access.

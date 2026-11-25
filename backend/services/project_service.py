@@ -6,24 +6,13 @@ from backend.services.project_skill import (
 )
 
 def refresh_project_task_metrics(project_id):
-
-    """
-    Recalculate project execution metrics directly
-    from the current Tasks table.
-    """
-
-    # ========================================================
-    # GET CURRENT TASKS
-    # ========================================================
-
+    """Refresh stored execution metrics from the current Tasks rows."""
     response = (
-        supabase
-        .table("Tasks")
+        supabase.table("Tasks")
         .select("*")
         .eq("project_id", project_id)
         .execute()
     )
-
     tasks = response.data or []
 
     print(
@@ -31,205 +20,92 @@ def refresh_project_task_metrics(project_id):
         f"tasks_found={len(tasks)}"
     )
 
-    # ========================================================
-    # BASIC COUNTS
-    # ========================================================
+    completed_statuses = {"CLOSED", "COMPLETED", "DONE"}
+    in_progress_statuses = {"IN_PROGRESS", "IN PROGRESS", "IN_REVIEW", "IN REVIEW"}
 
     total_tasks = len(tasks)
-
-    completed_tasks = sum(
-        1
-        for task in tasks
-        if str(
-            task.get("status", "")
-        ).upper() == "CLOSED"
-    )
-
-    pending_tasks = max(
-        total_tasks - completed_tasks,
-        0
-    )
-
-    # ========================================================
-    # OVERDUE TASKS
-    # ========================================================
-
-    today = date.today()
-
+    completed_tasks = 0
+    in_progress_tasks = 0
     overdue_tasks = 0
     total_delay_days = 0
+    today = date.today()
 
     for task in tasks:
+        status = str(task.get("status") or "").strip().upper().replace("-", "_")
 
-        status = str(
-            task.get("status", "")
-        ).upper()
+        if status in completed_statuses:
+            completed_tasks += 1
+        elif status in in_progress_statuses:
+            in_progress_tasks += 1
 
         deadline = task.get("deadline")
-
-        # CLOSED tasks cannot be overdue
-        if status == "CLOSED":
-            continue
-
-        if not deadline:
+        if status in completed_statuses or not deadline:
             continue
 
         try:
-
             deadline_date = datetime.strptime(
-                str(deadline)[:10],
-                "%Y-%m-%d"
+                str(deadline)[:10], "%Y-%m-%d"
             ).date()
-
         except (ValueError, TypeError):
-
             continue
 
         if deadline_date < today:
-
             overdue_tasks += 1
+            total_delay_days += (today - deadline_date).days
 
-            delay_days = (
-                today - deadline_date
-            ).days
-
-            total_delay_days += delay_days
-
-    # ========================================================
-    # PERCENTAGES
-    # ========================================================
-
+    pending_tasks = max(total_tasks - completed_tasks, 0)
     completion_percentage = (
-        completed_tasks / total_tasks * 100
-        if total_tasks > 0
-        else 0
+        completed_tasks / total_tasks * 100 if total_tasks else 0
     )
-
     delay_percentage = (
-        overdue_tasks / total_tasks * 100
-        if total_tasks > 0
-        else 0
+        overdue_tasks / total_tasks * 100 if total_tasks else 0
     )
-
     average_delay_days = (
-        total_delay_days / overdue_tasks
-        if overdue_tasks > 0
-        else 0
+        total_delay_days / overdue_tasks if overdue_tasks else 0
     )
-
-    # ========================================================
-    # PROJECT PROGRESS
-    # ========================================================
 
     if total_tasks == 0:
-
         project_progress = "Not Started"
-
     elif completed_tasks == total_tasks:
-
         project_progress = "Completed"
-
-    elif completed_tasks > 0:
-
+    elif completed_tasks > 0 or in_progress_tasks > 0:
         project_progress = "In Progress"
-
     else:
-
         project_progress = "Not Started"
-
-    # ========================================================
-    # EFFORT
-    # ========================================================
 
     estimated_effort_hours = sum(
-        float(
-            task.get("estimated_hours") or 0
-        )
-        for task in tasks
+        float(task.get("estimated_hours") or 0) for task in tasks
     )
-
     actual_effort_hours = sum(
-        float(
-            task.get("actual_hours") or 0
-        )
-        for task in tasks
+        float(task.get("actual_hours") or 0) for task in tasks
     )
-
-    # ========================================================
-    # PROJECT METRICS
-    # ========================================================
 
     project_metrics = {
-
-        "total_tasks":
-            total_tasks,
-
-        "completed_tasks":
-            completed_tasks,
-
-        "pending_tasks":
-            pending_tasks,
-
-        "overdue_tasks":
-            overdue_tasks,
-
-        "completion_percentage":
-            round(
-                completion_percentage,
-                2
-            ),
-
-        "delay_percentage":
-            round(
-                delay_percentage,
-                2
-            ),
-
-        "estimated_effort_hours":
-            round(
-                estimated_effort_hours,
-                2
-            ),
-
-        "actual_effort_hours":
-            round(
-                actual_effort_hours,
-                2
-            ),
-
-        "project_progress":
-            project_progress
+        "total_tasks": total_tasks,
+        "completed_tasks": completed_tasks,
+        "pending_tasks": pending_tasks,
+        "overdue_tasks": overdue_tasks,
+        "completion_percentage": round(completion_percentage, 2),
+        "delay_percentage": round(delay_percentage, 2),
+        "estimated_effort_hours": round(estimated_effort_hours, 2),
+        "actual_effort_hours": round(actual_effort_hours, 2),
+        "project_progress": project_progress,
     }
 
-    # ========================================================
-    # UPDATE PROJECT TABLE
-    # ========================================================
-
     (
-        supabase
-        .table("projects")
+        supabase.table("projects")
         .update(project_metrics)
         .eq("id", project_id)
         .execute()
     )
 
-    print(
-        "[PROJECT METRICS UPDATED]",
-        project_metrics
-    )
-
-    # ========================================================
-    # RETURN
-    # ========================================================
+    print("[PROJECT METRICS UPDATED]", project_metrics)
 
     return {
         **project_metrics,
-        "average_delay_days":
-            round(
-                average_delay_days,
-                2
-            )
+        "average_delay_days": round(average_delay_days, 2),
     }
+
 
 def save_project(
     project_name,

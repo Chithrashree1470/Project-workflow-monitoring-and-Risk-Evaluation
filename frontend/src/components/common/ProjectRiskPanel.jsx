@@ -129,7 +129,7 @@ export default function ProjectRiskPanel({
                 >
                     {loading
                         ? "Calculating Risk..."
-                        : "Generate Risk Assessment"}
+                        : "New Risk Assessment"}
                 </button>
             )}
 

@@ -1,7 +1,14 @@
-from flask import Blueprint, render_template, jsonify
+import os
+
+from flask import Blueprint, render_template, jsonify, request, session
 
 from backend.supabase_client import supabase
 from backend.services.project_service import refresh_project_task_metrics
+from backend.services.manager_auth import (
+    manager_credentials_configured,
+    verify_manager_credentials,
+    is_manager_authenticated,
+)
 
 dashboard_bp = Blueprint("dashboard", __name__)
 
@@ -118,6 +125,19 @@ def _load_dashboard_data():
             project_id,
         )
 
+        # Older project snapshots may contain team members in project_details
+        # even if the membership rows were not created at the time.
+        if not team_members:
+            details = project.get("project_details") or {}
+            if isinstance(details, str):
+                try:
+                    import json
+                    details = json.loads(details)
+                except (TypeError, ValueError):
+                    details = {}
+            if isinstance(details, dict):
+                team_members = details.get("team_members") or []
+
         tasks = _get_project_rows(
             "Tasks",
             project_id,
@@ -173,6 +193,56 @@ def _load_dashboard_data():
     return projects, counts
 
 
+# Single-manager authentication for the React manager workspace.
+@dashboard_bp.route("/api/manager/login", methods=["POST"])
+def manager_login_api():
+    if not manager_credentials_configured():
+        return jsonify({
+            "success": False,
+            "error": "Manager credentials are not configured on the server.",
+        }), 503
+
+    data = request.get_json(silent=True) or {}
+    username = str(data.get("username") or "").strip()
+    password = data.get("password") or ""
+
+    if not verify_manager_credentials(username, password):
+        return jsonify({
+            "success": False,
+            "error": "Invalid manager username or password.",
+        }), 401
+
+    # Replace any previous session state after successful authentication.
+    session.clear()
+    session["manager_authenticated"] = True
+    session["manager_username"] = username
+    session.permanent = True
+
+    return jsonify({
+        "success": True,
+        "username": username,
+        "message": "Manager login successful.",
+    }), 200
+
+
+@dashboard_bp.route("/api/manager/auth/status", methods=["GET"])
+def manager_auth_status_api():
+    return jsonify({
+        "authenticated": is_manager_authenticated(),
+        "username": session.get("manager_username")
+        if is_manager_authenticated() else None,
+    }), 200
+
+
+@dashboard_bp.route("/api/manager/logout", methods=["POST"])
+def manager_logout_api():
+    session.clear()
+    return jsonify({
+        "success": True,
+        "message": "Logged out successfully.",
+    }), 200
+
+
 # Existing HTML dashboard route.
 @dashboard_bp.route("/dashboard")
 def dashboard():
@@ -188,6 +258,12 @@ def dashboard():
 # New JSON endpoint for React.
 @dashboard_bp.route("/api/dashboard", methods=["GET"])
 def dashboard_api():
+    if not is_manager_authenticated():
+        return jsonify({
+            "success": False,
+            "error": "Manager login is required.",
+        }), 401
+
     try:
         projects, counts = _load_dashboard_data()
 
