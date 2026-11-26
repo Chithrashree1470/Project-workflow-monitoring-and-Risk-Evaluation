@@ -11,6 +11,7 @@ import ProjectOverview from "../components/project/ProjectOverview";
 import TeamMembersSection from "../components/project/TeamMembersSection";
 import TaskSection from "../components/task/TaskSection";
 import ClientsSection from "../components/project/ClientsSection";
+import RiskAnalytics from "./RiskAnalytics";
 
 import "../styles/project-details.css";
 
@@ -24,6 +25,7 @@ export default function ProjectDetails({ projectId: suppliedProjectId, role: sel
     const [error, setError] = useState("");
     const [actionLoading, setActionLoading] = useState(false);
     const [message, setMessage] = useState("");
+    const [showRiskAnalytics, setShowRiskAnalytics] = useState(false);
 
     const loadProject = useCallback(async () => {
         if (!projectId) {
@@ -159,6 +161,16 @@ export default function ProjectDetails({ projectId: suppliedProjectId, role: sel
     }
 
     if (!data) return null;
+    if (showRiskAnalytics) {
+    return (
+        <RiskAnalytics
+            projectId={projectId}
+            role={selectedRole}
+            subjectId={selectedSubjectId}
+            onBack={() => setShowRiskAnalytics(false)}
+        />
+    );
+}
 
     const {
         project,

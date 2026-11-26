@@ -16,3 +16,19 @@ export function addProjectEmployee(projectId, employeeId) {
 export function removeProjectEmployee(projectId, employeeId) {
     return apiRequest(`/api/project/${encodeURIComponent(projectId)}/employees/${encodeURIComponent(employeeId)}`, { method: "DELETE" });
 }
+
+export function getProjectRiskHistory(
+    projectId,
+    role = "manager",
+    subjectId = null
+) {
+    const params = new URLSearchParams({ view: role });
+
+    if (subjectId) {
+        params.set("subject_id", subjectId);
+    }
+
+    return apiRequest(
+        `/api/project/${encodeURIComponent(projectId)}/risk-history?${params.toString()}`
+    );
+}

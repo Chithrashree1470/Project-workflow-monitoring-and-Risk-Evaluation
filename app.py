@@ -15,7 +15,10 @@ from backend.master_data import master_data_bp
 from backend.manager import manager_bp
 
 
-load_dotenv()
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+load_dotenv(PROJECT_ROOT / ".env")
 
 app = Flask(__name__)
 

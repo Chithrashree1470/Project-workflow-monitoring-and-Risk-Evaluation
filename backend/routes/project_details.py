@@ -824,3 +824,118 @@ def get_project_details_api(project_id):
             "success": False,
             "error": str(error)
         }), 500
+    
+
+@project_details_bp.route(
+    "/api/project/<project_id>/risk-history",
+    methods=["GET"]
+)
+def get_project_risk_history(project_id):
+    try:
+        role = request.args.get("view", "manager").strip().lower()
+        subject_id = request.args.get("subject_id", "").strip()
+
+        if role not in {"manager", "employee", "client"}:
+            return jsonify({
+                "success": False,
+                "error": "Invalid project role."
+            }), 400
+
+        # Verify that the project exists.
+        project_response = (
+            supabase.table("projects")
+            .select("id")
+            .eq("id", project_id)
+            .limit(1)
+            .execute()
+        )
+
+        if not project_response.data:
+            return jsonify({
+                "success": False,
+                "error": "Project not found."
+            }), 404
+
+        # Verify project access.
+        if role == "manager":
+            if not is_manager_authenticated():
+                return jsonify({
+                    "success": False,
+                    "error": "Manager login is required."
+                }), 401
+
+        elif role == "employee":
+            if not subject_id:
+                return jsonify({
+                    "success": False,
+                    "error": "Employee ID is required."
+                }), 400
+
+            membership = (
+                supabase.table("project_team_members")
+                .select("employee_id")
+                .eq("project_id", project_id)
+                .eq("employee_id", subject_id)
+                .limit(1)
+                .execute()
+            )
+
+            if not membership.data:
+                return jsonify({
+                    "success": False,
+                    "error": "Employee is not assigned to this project."
+                }), 403
+
+        elif role == "client":
+            if not subject_id:
+                return jsonify({
+                    "success": False,
+                    "error": "Client ID is required."
+                }), 400
+
+            membership = (
+                supabase.table("project_clients")
+                .select("client_id")
+                .eq("project_id", project_id)
+                .eq("client_id", subject_id)
+                .limit(1)
+                .execute()
+            )
+
+            if not membership.data:
+                return jsonify({
+                    "success": False,
+                    "error": "Client is not associated with this project."
+                }), 403
+
+        # Fetch historical dynamic risk records.
+        response = (
+            supabase.table("project_dynamic_risk_history")
+            .select(
+                "id, project_id, risk_score, risk_level, "
+                "total_task_count, high_task_count, "
+                "critical_task_count, risk_trend, risk_change, "
+                "model_version, calculated_at, "
+                "unfinished_task_count"
+            )
+            .eq("project_id", project_id)
+            .order("calculated_at", desc=False)
+            .execute()
+        )
+
+        history = response.data or []
+
+        return jsonify({
+            "success": True,
+            "project_id": project_id,
+            "count": len(history),
+            "history": history
+        }), 200
+
+    except Exception as error:
+        print("Project risk history error:", error)
+
+        return jsonify({
+            "success": False,
+            "error": "Unable to load project risk history."
+        }), 500
