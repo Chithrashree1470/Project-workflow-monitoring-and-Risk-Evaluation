@@ -37,15 +37,39 @@ const roles = {
     }
 };
 
+function getSavedWorkspace() {
+    try {
+        const saved = sessionStorage.getItem("infrasync_workspace");
+        return saved ? JSON.parse(saved) : {};
+    } catch {
+        return {};
+    }
+}
+
 export default function App() {
-    const [role, setRole] = useState("manager");
+    const [role, setRole] = useState(() => {
+    return getSavedWorkspace().role || "manager";
+});
     const [identifier, setIdentifier] = useState("");
     const [managerUsername, setManagerUsername] = useState("");
     const [managerPassword, setManagerPassword] = useState("");
-    const [identity, setIdentity] = useState(null);
-    const [roleProjects, setRoleProjects] = useState([]);
-    const [selectedProject, setSelectedProject] = useState(null);
-    const [activePage, setActivePage] = useState("home");
+const [identity, setIdentity] = useState(() => {
+    return getSavedWorkspace().identity || null;
+});
+const [roleProjects, setRoleProjects] = useState(() => {
+    return getSavedWorkspace().roleProjects || [];
+});
+const [selectedProject, setSelectedProject] = useState(() => {
+    return getSavedWorkspace().selectedProject || null;
+});
+const [activePage, setActivePage] = useState(() => {
+    const saved = getSavedWorkspace();
+
+    return saved.activePage === "project-details" ||
+        saved.activePage === "role-projects"
+        ? saved.activePage
+        : "home";
+});
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const [managerProjects, setManagerProjects] = useState([]);
@@ -96,6 +120,29 @@ export default function App() {
         active = false;
     };
 }, []);
+useEffect(() => {
+    if (
+        activePage === "project-details" ||
+        activePage === "role-projects"
+    ) {
+        sessionStorage.setItem(
+            "infrasync_workspace",
+            JSON.stringify({
+                role,
+                identity,
+                roleProjects,
+                selectedProject,
+                activePage
+            })
+        );
+    }
+}, [
+    role,
+    identity,
+    roleProjects,
+    selectedProject,
+    activePage
+]);
 
     async function managerLogin(event) {
         event.preventDefault();
@@ -167,12 +214,15 @@ export default function App() {
     }
 
     function backHome() {
-        setActivePage("home");
-        setError("");
-        setIdentifier("");
-        setIdentity(null);
-        setSelectedProject(null);
-    }
+    sessionStorage.removeItem("infrasync_workspace");
+
+    setActivePage("home");
+    setError("");
+    setIdentifier("");
+    setIdentity(null);
+    setSelectedProject(null);
+    setRoleProjects([]);
+}
 
     function openRoleProject(project) {
         setSelectedProject(project);

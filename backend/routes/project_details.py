@@ -6,9 +6,7 @@ from flask import Blueprint, render_template, session, request, jsonify
 from backend.supabase_client import supabase
 from backend.master_data import get_employee_by_id, get_client_by_id
 
-from backend.services.project_service import (
-    refresh_project_task_metrics,
-)
+
 from backend.services.manager_auth import is_manager_authenticated
 from backend.services.project_skill import (
     update_project_skill_metrics,
@@ -222,15 +220,7 @@ def project_details(project_id):
             details,
         )
 
-        # Refresh execution metrics from the current Tasks table.
-        try:
-            metrics = refresh_project_task_metrics(project_id)
-
-            if metrics:
-                project.update(metrics)
-
-        except Exception as error:
-            print("Project metrics refresh error:", error)
+        
 
         # Load current risk and task predictions.
         dynamic_risk = _load_dynamic_risk(project_id)
@@ -309,24 +299,6 @@ def project_details(project_id):
             raw_current_risk,
             fallback="Low",
         )
-
-        # Recalculate hybrid-skill coverage and skill gaps.
-        try:
-            skill_metrics = update_project_skill_metrics(
-                project_id
-            ) or {}
-
-            project["skill_coverage"] = skill_metrics.get(
-                "skill_coverage",
-                project.get("skill_coverage"),
-            )
-            project["skill_gap"] = skill_metrics.get(
-                "skill_gap",
-                project.get("skill_gap"),
-            )
-
-        except Exception as error:
-            print("Project skill metrics error:", error)
 
         # Build details expected by the project-details template.
         details = {
@@ -637,15 +609,7 @@ def get_project_details_api(project_id):
             details
         )
 
-        # Refresh project task metrics
-        try:
-            metrics = refresh_project_task_metrics(project_id)
-
-            if metrics:
-                project.update(metrics)
-
-        except Exception as error:
-            print("Project metrics refresh error:", error)
+        
 
         # Load risk information
         dynamic_risk = _load_dynamic_risk(project_id)
@@ -756,24 +720,7 @@ def get_project_details_api(project_id):
             fallback="Low"
         )
 
-        # Refresh skill metrics
-        try:
-            skill_metrics = update_project_skill_metrics(
-                project_id
-            ) or {}
-
-            project["skill_coverage"] = skill_metrics.get(
-                "skill_coverage",
-                project.get("skill_coverage")
-            )
-
-            project["skill_gap"] = skill_metrics.get(
-                "skill_gap",
-                project.get("skill_gap")
-            )
-
-        except Exception as error:
-            print("Skill metrics refresh error:", error)
+        
 
         # Build response
         return jsonify({
