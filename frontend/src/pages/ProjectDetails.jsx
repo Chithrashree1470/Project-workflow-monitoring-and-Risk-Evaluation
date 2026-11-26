@@ -279,11 +279,16 @@ export default function ProjectDetails({ projectId: suppliedProjectId, role: sel
 
                 <aside className="project-sidebar">
     <ProjectRiskPanel
-        project={project}
-        role={role}
-        loading={actionLoading}
-        onGenerateRisk={handleGenerateRisk}
-    />
+    project={{
+        ...project,
+        dynamic_risk_score: dynamic_risk?.risk_score,
+        risk_level: dynamic_risk?.risk_level,
+        risk_trend: dynamic_risk?.risk_trend
+    }}
+    role={role}
+    loading={actionLoading}
+    onGenerateRisk={handleGenerateRisk}
+/>
 
     <button
         type="button"

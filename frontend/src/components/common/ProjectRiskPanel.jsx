@@ -92,9 +92,12 @@ export default function ProjectRiskPanel({
                     </strong>
 
                     <span>
-                        {hasActualScore
+                        {/* {hasActualScore
                             ? `${displayScore.toFixed(1)}%`
-                            : "Score unavailable"}
+                            : "Score unavailable"} */}
+                            {typeof project.dynamic_risk_score === "number"
+    ? `${(project.dynamic_risk_score * 100).toFixed(2)}%`
+    : "Score unavailable"}
                     </span>
                 </div>
             </div>
