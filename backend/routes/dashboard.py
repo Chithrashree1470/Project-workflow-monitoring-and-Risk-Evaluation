@@ -3,7 +3,6 @@ import os
 from flask import Blueprint, render_template, jsonify, request, session
 
 from backend.supabase_client import supabase
-from backend.services.project_service import refresh_project_task_metrics
 from backend.services.manager_auth import (
     manager_credentials_configured,
     verify_manager_credentials,
@@ -75,7 +74,7 @@ def _normalise_risk(value, fallback="Low"):
 
 
 def _load_dashboard_data():
-    """Load projects and calculate their current dashboard metrics."""
+    """Load projects using saved metrics without modifying the database."""
 
     try:
         response = (
@@ -105,43 +104,27 @@ def _load_dashboard_data():
         if project_id is None:
             continue
 
-        # Refresh task execution metrics.
-        try:
-            metrics = refresh_project_task_metrics(project_id)
-
-            if isinstance(metrics, dict):
-                project.update(metrics)
-
-        except Exception as error:
-            print(
-                f"Unable to refresh metrics for project "
-                f"{project_id}:",
-                error,
-            )
-
         # Calculate team size from saved members and task assignments.
         team_members = _get_project_rows(
             "project_team_members",
             project_id,
         )
 
-        # Older project snapshots may contain team members in project_details
-        # even if the membership rows were not created at the time.
+        # Fallback for older project snapshots.
         if not team_members:
             details = project.get("project_details") or {}
+
             if isinstance(details, str):
                 try:
                     import json
                     details = json.loads(details)
                 except (TypeError, ValueError):
                     details = {}
+
             if isinstance(details, dict):
                 team_members = details.get("team_members") or []
 
-        tasks = _get_project_rows(
-            "Tasks",
-            project_id,
-        )
+        tasks = _get_project_rows("Tasks", project_id)
 
         employee_ids = {
             str(member.get("employee_id")).strip()
@@ -160,7 +143,7 @@ def _load_dashboard_data():
 
         project["team_size"] = len(employee_ids)
 
-        # Prefer dynamic risk over initial prediction.
+        # Prefer saved dynamic risk over the initial prediction.
         dynamic_risk = _get_dynamic_risk(project_id)
 
         if (
@@ -191,7 +174,6 @@ def _load_dashboard_data():
             counts[current_risk] += 1
 
     return projects, counts
-
 
 # Single-manager authentication for the React manager workspace.
 @dashboard_bp.route("/api/manager/login", methods=["POST"])
