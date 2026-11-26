@@ -333,3 +333,21 @@ button:disabled {
     color: #000000 !important;
     background-color: #ffffff;
 }
+
+.risk-analytics-button {
+    width: 100%;
+    padding: 12px 16px;
+    margin-top: 14px;
+    border: none;
+    border-radius: 8px;
+    background: #5968d8;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.risk-analytics-button:hover {
+    background: #4655c5;
+}

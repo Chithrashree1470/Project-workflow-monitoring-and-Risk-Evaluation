@@ -278,26 +278,34 @@ export default function ProjectDetails({ projectId: suppliedProjectId, role: sel
                 </div>
 
                 <aside className="project-sidebar">
-                    <ProjectRiskPanel
-                        project={project}
-                        role={role}
-                        loading={actionLoading}
-                        onGenerateRisk={handleGenerateRisk}
-                    />
+    <ProjectRiskPanel
+        project={project}
+        role={role}
+        loading={actionLoading}
+        onGenerateRisk={handleGenerateRisk}
+    />
 
-                    <div className="project-sidebar-info">
-                        <span>Project ID</span>
-                        <strong>{project.id}</strong>
+    <button
+        type="button"
+        className="risk-analytics-button"
+        onClick={() => setShowRiskAnalytics(true)}
+    >
+        Risk Analytics
+    </button>
 
-                        <span>Project Type</span>
-                        <strong>
-                            {project.project_type || project.type || "Not specified"}
-                        </strong>
+    <div className="project-sidebar-info">
+        <span>Project ID</span>
+        <strong>{project.id}</strong>
 
-                        <span>Current Role</span>
-                        <strong>{role}</strong>
-                    </div>
-                </aside>
+        <span>Project Type</span>
+        <strong>
+            {project.project_type || project.type || "Not specified"}
+        </strong>
+
+        <span>Current Role</span>
+        <strong>{role}</strong>
+    </div>
+</aside>
             </div>
         </main>
     );
