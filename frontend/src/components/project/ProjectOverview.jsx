@@ -29,7 +29,6 @@ export default function ProjectOverview({ project = {}, details = {}, dynamicRis
         ["Completed", project.completed_tasks ?? details.completed_tasks ?? 0],
         ["Progress", `${progressLabel} (${completionPercentage.toFixed(1)}%)`],
         ["Estimated Effort", `${display(project.estimated_effort_hours ?? details.estimated_effort_hours)} hrs`],
-        ["Actual Effort", `${display(project.actual_effort_hours ?? details.actual_effort_hours)} hrs`]
     ];
 
     const currentRisk = dynamicRisk?.risk_level ?? project.current_risk ?? project.predicted_risk ?? "Not calculated";
